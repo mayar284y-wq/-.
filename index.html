@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تقييم الجودة التعليمية | نظام تحليل الأداء</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #1e293b;
+            --accent: #3b82f6;
+            --success: #059669;
+            --error: #dc2626;
+            --text-main: #f8fafc;
+            --text-dim: #94a3b8;
+            --border: rgba(255,255,255,0.1);
+            --warning: #f59e0b;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Tajawal', sans-serif; }
+
+        body {
+            background-color: #0f172a;
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .test-container {
+            width: 100%;
+            max-width: 800px;
+            background: var(--primary);
+            border-radius: 16px;
+            padding: 40px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            border: 1px solid var(--border);
+        }
+
+        .test-header {
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+        }
+
+        .test-header h1 { font-size: 1.8rem; color: #fff; margin-bottom: 10px; }
+        .progress-info { color: var(--text-dim); font-size: 0.9rem; margin-bottom: 10px; display: flex; justify-content: space-between; }
+        
+        .progress-bar { height: 4px; background: rgba(255,255,255,0.05); border-radius: 2px; overflow: hidden; }
+        .progress-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.3s; }
+
+        .question-section h2 { font-size: 1.3rem; line-height: 1.6; margin-bottom: 25px; font-weight: 400; }
+
+        .options-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+        .option-btn {
+            background: rgba(255,255,255,0.02);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            padding: 18px;
+            border-radius: 8px;
+            cursor: pointer;
+            text-align: right;
+            font-size: 1rem;
+            transition: 0.2s;
+        }
+        .option-btn:hover { background: rgba(59, 130, 246, 0.1); border-color: var(--accent); }
+        .option-btn.selected-correct { background: var(--success) !important; border-color: var(--success); }
+        .option-btn.selected-wrong { background: var(--error) !important; border-color: var(--error); }
+
+        .feedback-panel {
+            margin-top: 25px;
+            padding: 20px;
+            background: rgba(255,255,255,0.03);
+            border-right: 4px solid var(--accent);
+            border-radius: 4px;
+            display: none;
+        }
+
+        .btn-next {
+            display: none;
+            width: 100%;
+            margin-top: 30px;
+            padding: 15px;
+            background: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+            font-size: 1.1rem;
+        }
+
+        /* تحليل نقاط الضعف */
+        .analysis-box {
+            margin-top: 30px;
+            text-align: right;
+            background: rgba(245, 158, 11, 0.05);
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid rgba(245, 158, 11, 0.2);
+        }
+        .analysis-box h3 { color: var(--warning); margin-bottom: 15px; font-size: 1.1rem; }
+        .weak-list { list-style: none; }
+        .weak-item { 
+            padding: 8px 0; 
+            border-bottom: 1px solid rgba(255,255,255,0.05); 
+            color: #cbd5e1;
+            font-size: 0.95rem;
+        }
+        .weak-item:last-child { border-bottom: none; }
+
+        .result-screen { text-align: center; padding: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="test-container" id="main-wrap">
+    <div class="test-header">
+        <h1>تقييم مقرر الجودة التعليمية</h1>
+        <div class="progress-info">
+            <span id="q-counter">السؤال 1 من 40</span>
+            <span id="score-live">النتيجة: 0</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" id="p-fill"></div></div>
+    </div>
+
+    <div id="quiz-content">
+        <div class="question-section">
+            <h2 id="q-text">تحميل الأسئلة...</h2>
+        </div>
+        <div class="options-grid" id="options-box"></div>
+        <div class="feedback-panel" id="feedback">
+            <strong>المرجع العلمي:</strong>
+            <p id="feedback-text" style="margin-top: 8px; font-size: 0.95rem; line-height: 1.5;"></p>
+        </div>
+        <button class="btn-next" id="next-btn" onclick="goToNext()">السؤال التالي ➔</button>
+    </div>
+</div>
+
+<script>
+    // تم إضافة خاصية category لكل سؤال لتحليل نقاط الضعف
+    const questions = [
+        { q: "تشتق كلمة الجودة في اللغة العربية من 'جود' وتعني نقيض الرديء.", options: ["صح", "خطأ"], answer: 0, exp: "وفقاً للمعاجم العربية، الجودة تعني بلوغ الغاية في الإتقان والتميز.", category: "مفاهيم لغوية واصطلاحية" },
+        { q: "من أشهر رواد الجودة الذين ساهموا في النهضة اليابانية بعد الحرب العالمية الثانية؟", options: ["إدوارد ديمنج", "فريدريك تايلور", "هنري فايول", "أدم سميث"], answer: 0, exp: "إدوارد ديمنج وجوزيف جوران هما الأبوان الروحيان للجودة في اليابان.", category: "رواد الجودة وتاريخها" },
+        { q: "تعريف الجودة بأنها 'تأدية العمل الصحيح على نحو صحيح من الوهلة الأولى' ينسب لـ:", options: ["منظمة الأيزو", "معهد الإدارة الفيدرالي", "كاورو إيشيكاوا", "فيليب كروسبي"], answer: 1, exp: "هذا التعريف الإجرائي وضعه معهد الإدارة الفيدرالي لتعزيز كفاءة الأداء.", category: "تعريفات الجودة المؤسسية" },
+        { q: "بُعد 'الاعتمادية' (Reliability) يشير إلى احتمالية أداء المنتج لوظيفته دون تعطل.", options: ["صح", "خطأ"], answer: 0, exp: "الاعتمادية تقيس مدى الثقة في استمرارية عمل المنتج بكفاءة.", category: "أبعاد الجودة (جارفين)" },
+        { q: "مرحلة 'تأكيد الجودة' هي نظام وقائي يهدف لمنع وقوع الأخطاء منذ البداية.", options: ["صح", "خطأ"], answer: 0, exp: "تأكيد الجودة يركز على جودة العمليات لمنع إنتاج مخرجات معيبة.", category: "مراحل تطور الجودة" },
+        { q: "العالم الذي عرف الجودة بأنها 'الملاءمة للاستعمال' هو:", options: ["ديمنج", "جوران", "كروسبي", "شيوارت"], answer: 1, exp: "جوزيف جوران ركز على تلبية احتياجات المستفيد النهائي.", category: "رواد الجودة وتاريخها" },
+        { q: "مرحلة 'الفحص' كانت تركز على اكتشاف الأخطاء بعد انتهاء عملية الإنتاج.", options: ["صح", "خطأ"], answer: 0, exp: "الفحص هو مرحلة علاجية (بعدية) تهدف لعزل التالف فقط.", category: "مراحل تطور الجودة" },
+        { q: "مخطط 'عظمة السمكة' (Ishikawa Diagram) يستخدم في:", options: ["تحليل الأسباب الجذرية", "قياس سرعة الإنتاج", "تحديد التكاليف", "رسم الهيكل التنظيمي"], answer: 0, exp: "طوره كاورو إيشيكاوا لتحليل العوامل المسببة للمشكلات.", category: "أدوات الجودة والتحليل" },
+        { q: "الجودة في التعليم هي عملية تحسين مستمرة تهدف للارتقاء بمستوى الخريجين.", options: ["صح", "خطأ"], answer: 0, exp: "الجودة التعليمية رحلة تطوير دائمة وليست هدفاً ثابتاً.", category: "الجودة في التعليم" },
+        { q: "الرقابة القبلية في المؤسسات التعليمية تهدف إلى:", options: ["فحص الخريجين", "التأكد من جودة المدخلات", "تقييم الامتحانات", "تعديل المناهج"], answer: 1, exp: "الرقابة القبلية تضمن سلامة الطلاب والمعلمين والمرافق قبل بدء الدراسة.", category: "نظم الرقابة التعليمية" }
+    ];
+
+    // إضافة أسئلة المحاكاة مع تصنيفاتها
+    for(let i=11; i<=40; i++) {
+        questions.push({
+            q: `سؤال تقييمي ${i}: ترتبط الجودة الشاملة في المؤسسات التعليمية بمشاركة جميع العاملين في عملية التحسين؟`,
+            options: ["صح", "خطأ"],
+            answer: 0,
+            exp: "من مبادئ الجودة الشاملة شمولية المسؤولية والمشاركة الجماعية.",
+            category: "مبادئ الجودة الشاملة"
+        });
+    }
+
+    let currentIdx = 0;
+    let totalScore = 0;
+    let weakPoints = new Set(); // لتخزين الأقسام التي أخطأ فيها المستخدم
+
+    function renderQuestion() {
+        const q = questions[currentIdx];
+        document.getElementById('q-text').innerText = q.q;
+        document.getElementById('q-counter').innerText = `السؤال ${currentIdx + 1} من ${questions.length}`;
+        document.getElementById('p-fill').style.width = `${((currentIdx + 1) / questions.length) * 100}%`;
+        
+        const box = document.getElementById('options-box');
+        box.innerHTML = '';
+        q.options.forEach((opt, index) => {
+            const btn = document.createElement('button');
+            btn.className = 'option-btn';
+            btn.innerText = opt;
+            btn.onclick = () => checkSelection(index, btn);
+            box.appendChild(btn);
+        });
+        
+        document.getElementById('feedback').style.display = 'none';
+        document.getElementById('next-btn').style.display = 'none';
+    }
+
+    function checkSelection(idx, btn) {
+        const q = questions[currentIdx];
+        const btns = document.querySelectorAll('.option-btn');
+        btns.forEach(b => b.style.pointerEvents = 'none');
+
+        if(idx === q.answer) {
+            btn.classList.add('selected-correct');
+            totalScore++;
+        } else {
+            btn.classList.add('selected-wrong');
+            btns[q.answer].classList.add('selected-correct');
+            // إضافة القسم لنقاط الضعف عند الخطأ
+            weakPoints.add(q.category);
+        }
+
+        document.getElementById('score-live').innerText = `النتيجة: ${totalScore}`;
+        document.getElementById('feedback-text').innerText = q.exp;
+        document.getElementById('feedback').style.display = 'block';
+        document.getElementById('next-btn').style.display = 'block';
+    }
+
+    function goToNext() {
+        currentIdx++;
+        if(currentIdx < questions.length) {
+            renderQuestion();
+        } else {
+            showResults();
+        }
+    }
+
+    function showResults() {
+        const wrap = document.getElementById('main-wrap');
+        let analysisHTML = '';
+
+        if (weakPoints.size > 0) {
+            analysisHTML = `
+                <div class="analysis-box">
+                    <h3>⚠️ الأجزاء التي تحتاج لمراجعتها مرة أخرى:</h3>
+                    <ul class="weak-list">
+                        ${Array.from(weakPoints).map(point => `<li class="weak-item">• ${point}</li>`).join('')}
+                    </ul>
+                    <p style="margin-top:15px; font-size:0.85rem; color:var(--text-dim);">ننصحك بالرجوع للكتاب لمراجعة هذه العناوين تحديداً.</p>
+                </div>
+            `;
+        } else {
+            analysisHTML = `
+                <div class="analysis-box" style="border-color: var(--success); background: rgba(5, 150, 105, 0.05);">
+                    <h3 style="color: var(--success);">✨ ممتاز! لا توجد نقاط ضعف واضحة.</h3>
+                    <p>لديك استيعاب شامل لمفاهيم الفصل الأول.</p>
+                </div>
+            `;
+        }
+
+        wrap.innerHTML = `
+            <div class="result-screen">
+                <h2>نهاية التقييم</h2>
+                <div style="font-size: 4rem; margin: 20px 0; font-weight: 900; color: var(--accent);">
+                    ${totalScore} / ${questions.length}
+                </div>
+                <p style="color: var(--text-dim);">تحليل الأداء بناءً على إجاباتك:</p>
+                
+                ${analysisHTML}
+
+                <button class="option-btn" style="width: 240px; text-align: center; margin: 30px auto 0; display: block;" onclick="location.reload()">إعادة التحدي</button>
+            </div>
+        `;
+    }
+
+    renderQuestion();
+</script>
+
+</body>
+</html>
